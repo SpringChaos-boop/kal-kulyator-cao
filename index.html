@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор деятельности Цао</title>
+<!-- Иконка для вкладки браузера -->
+<link rel="icon" type="image/png" href="heraldry.png">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  /* ---------- Цветовые переменные ---------- */
+  :root {
+    --bg-body: #e0f2f1;
+    --bg-card: #ffffff;
+    --text-main: #004d40;
+    --text-muted: #607d8b;
+    --primary: #00897b;
+    --primary-hover: #00695c;
+    --accent-gold: #d4af37;
+    --border: #b2dfdb;
+    --error-bg: #ffebee;
+    --error-text: #c62828;
+    --error-border: #ffcdd2;
+    --table-stripe: #f1f8e9;
+    --table-header: #e0f2f1;
+    --shadow: 0 4px 10px rgba(0,0,0,0.05);
+  }
+
+  [data-theme="dark"] {
+    --bg-body: #0f172a;
+    --bg-card: #1e293b;
+    --text-main: #e2e8f0;
+    --text-muted: #94a3b8;
+    --primary: #06b6d4;
+    --primary-hover: #0891b2;
+    --accent-gold: #fbbf24;
+    --border: #334155;
+    --error-bg: #451a1a;
+    --error-text: #fca5a5;
+    --error-border: #7f1d1d;
+    --table-stripe: #1e293b;
+    --table-header: #0f172a;
+    --shadow: 0 4px 10px rgba(0,0,0,0.3);
+  }
+
+  /* ---------- Общие стили ---------- */
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    margin: 0; 
+    padding: 30px 20px;
+    background-color: var(--bg-body); 
+    color: var(--text-main);
+    transition: background-color 0.3s ease, color 0.3s ease;
+    line-height: 1.5;
+  }
+
+  /* ---------- Контейнер ---------- */
+  .app-container {
+    max-width: 1300px;
+    margin: 0 auto;
+  }
+
+  /* ---------- Шапка ---------- */
+  .header {
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center;
+    margin-bottom: 30px;
+  }
+  h1 { 
+    font-size: 1.8em; 
+    margin: 0; 
+    color: var(--text-main); 
+  }
+
+  .theme-toggle {
+    background: var(--bg-card); color: var(--text-main);
+    border: 1px solid var(--border); 
+    width: 42px; height: 42px; padding: 0;
+    border-radius: 50%; cursor: pointer; 
+    display: grid; 
+    place-items: center;
+    font-size: 22px; 
+    line-height: 1;
+    transition: all 0.3s ease; 
+    box-shadow: var(--shadow);
+  }
+  .theme-toggle:hover { border-color: var(--primary); transform: scale(1.05); }
+
+  /* ---------- Макет (Основная часть + Сайдбар) ---------- */
+  .layout {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    margin-bottom: 20px;
+  }
+
+  .main-column {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .sidebar {
+    width: 280px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 20px;
+  }
+
+  /* ---------- Панели ---------- */
+  .panel {
+    background: var(--bg-card); 
+    border: 1px solid var(--border);
+    border-radius: 12px; 
+    padding: 20px; 
+    box-shadow: var(--shadow); 
+    transition: background-color 0.3s ease, border-color 0.3s ease;
+  }
+  
+  .hint { color: var(--text-muted); font-size: 14px; margin: 0 0 16px; }
+
+  textarea {
+    width: 100%; min-height: 280px; font-family: Consolas, monospace;
+    font-size: 14px; padding: 12px; border: 1px solid var(--border);
+    border-radius: 8px; resize: vertical; background: var(--bg-body);
+    color: var(--text-main); transition: border-color 0.3s ease;
+  }
+  textarea:focus { outline: none; border-color: var(--primary); }
+
+  .buttons { margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+  button {
+    padding: 10px 20px; font-size: 14px; font-weight: 600;
+    cursor: pointer; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg-card); color: var(--text-main);
+    transition: all 0.2s ease;
+  }
+  button:hover:not(:disabled) { background: var(--bg-body); border-color: var(--primary); }
+  button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ---------- Ошибки ---------- */
+  .errors {
+    background: var(--error-bg); border: 1px solid var(--error-border);
+    border-radius: 8px; padding: 16px; 
+    transition: background-color 0.3s ease;
+  }
+  .errors h2 { font-size: 1.1em; margin: 0 0 10px; color: var(--error-text); }
+  .errors ul { margin: 0; padding-left: 20px; }
+  .errors li { color: var(--error-text); font-size: 14px; margin: 6px 0; }
+
+  /* ---------- Таблица результатов ---------- */
+  .results { overflow-x: auto; }
+  .results h2 { font-size: 1.2em; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    font-size: 14px; text-align: left;
+  }
+  th {
+    background: var(--table-header); font-weight: 600;
+    color: var(--text-main); white-space: nowrap;
+  }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:nth-child(even) td { background: var(--table-stripe); }
+  tr:last-child td { border-bottom: none; }
+
+  /* ---------- Боковая панель ---------- */
+  .sidebar h2 { font-size: 1.1em; margin: 0 0 16px; text-align: center; }
+  
+  .link-btn {
+    display: block; text-align: center; text-decoration: none;
+    background: var(--primary); color: #fff; padding: 10px;
+    border-radius: 8px; margin-bottom: 8px; font-weight: 600; font-size: 14px;
+    transition: background 0.2s;
+  }
+  .link-btn:hover { background: var(--primary-hover); }
+  
+  .alt-link {
+    display: block; text-align: center; font-size: 12px;
+    color: var(--text-muted); text-decoration: none; margin-bottom: 16px;
+  }
+  .alt-link:hover { color: var(--primary); text-decoration: underline; }
+
+  /* ---------- Герб в сайдбаре ---------- */
+  .sidebar-heraldry {
+    text-align: center;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+  
+  .sidebar-heraldry img {
+    max-width: 100%;
+    height: auto;
+    max-height: 160px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));
+  }
+
+  /* ---------- Подвал ---------- */
+  .footer {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 14px;
+    padding: 20px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+  .footer b { color: var(--text-main); }
+
+  /* Адаптивность для мобильных */
+  @media (max-width: 900px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; position: static; order: -1; }
+    .header { flex-direction: column; gap: 15px; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  
+  <!-- Шапка: Заголовок слева, тема справа -->
+  <div class="header">
+    <h1>Калькулятор деятельности Цао</h1>
+    <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn" title="Переключить тему">🌙</button>
+  </div>
+
+  <!-- Основной контент и Сайдбар -->
+  <div class="layout">
+    
+    <div class="main-column">
+      <div class="panel">
+        <p class="hint">
+          Вставьте один или несколько отчётов. Блоки разделяются <b>пустой строкой</b>.
+        </p>
+
+        <textarea id="input" placeholder="Охота на мышей, дата — 18.11
+Собирающий: Горицвет [1705753] (20)
+Участники: Горицвет [1705753] (10)
+
+Травник, дата — 18.11
+Собирающий: Сахарная Вата [1716401] (10)
+Участники: Сахарная Вата [1716401], Горицвет [1705753]"></textarea>
+
+        <div class="buttons">
+          <button class="primary" onclick="calculate()">Посчитать</button>
+          <button onclick="clearAll()">Очистить</button>
+          <button id="exportBtn" onclick="exportExcel()" disabled>Экспорт в Excel</button>
+          <button onclick="loadSample()">Загрузить пример</button>
+        </div>
+      </div>
+
+      <div id="errors"></div>
+      <div id="results"></div>
+    </div>
+
+    <!-- Сайдбар с полезными ссылками и гербом -->
+    <div class="sidebar">
+      <div class="panel">
+        <h2>Полезные ссылки</h2>
+        <a href="https://catwar.su/blog995220" class="link-btn" target="_blank">Блог ветви Цао</a>
+        <a href="https://catwar.net/blog995220" class="alt-link" target="_blank">Если .su не открывается — нажмите сюда (.net)</a>
+        <a href="https://docs.google.com/spreadsheets/d/1IMWwwcbU-aR2um1iQXYBf-sIgypNDStVHUyc-LcSiKs/edit?gid=1246356584#gid=1246356584" class="link-btn" target="_blank">Таблица активности</a>
+        <a href="https://docs.google.com/document/d/1IF1fnHKiyUiPkwVKA664POqnrJaWffrjLsWy7O8gp2k/edit?usp=sharing" class="link-btn" target="_blank">Архив Цао</a>
+        
+        <!-- Герб -->
+        <div class="sidebar-heraldry">
+          <img src="heraldry.png" alt="Герб" onerror="this.style.display='none'">
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Подвал -->
+  <div class="footer">
+    Калькулятор разработан игроком <b>Горицвет [1705753] | Евгенией Ставропольской</b>.<br>
+    По всем вопросам обращаться к этому человеку.
+  </div>
+
+</div>
+
+<script>
+let currentRows = [];
+
+/* ---------- Тема ---------- */
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const btn = document.getElementById('themeBtn');
+  if (theme === 'dark') {
+    btn.innerHTML = '☀️';
+    btn.title = 'Включить светлую тему';
+  } else {
+    btn.innerHTML = '🌙';
+    btn.title = 'Включить тёмную тему';
+  }
+  localStorage.setItem('calc-theme', theme);
+}
+
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || 'light';
+  applyTheme(current === 'dark' ? 'light' : 'dark');
+}
+
+(function initTheme() {
+  const saved = localStorage.getItem('calc-theme');
+  if (saved) {
+    applyTheme(saved);
+  } else {
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    applyTheme(prefersDark ? 'dark' : 'light');
+  }
+})();
+
+/* ---------- Утилиты ---------- */
+
+function normalizeInput(text) {
+  return text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+}
+
+function stripNoiseLines(text) {
+  const out = [];
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (/^(Ответить\s*\|\s*Цитировать|Жалоба)/i.test(t)) continue;
+    if (/^#\d+\s.*@.*$/i.test(t)) { out.push(''); continue; }
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+function splitBlocks(input) {
+  return input.split(/\n\s*\n/).map(b => b.trim()).filter(b => b !== '');
+}
+
+function getBlockType(block) {
+  const first = block.split('\n')[0].trim();
+  return first.split(',')[0].trim();
+}
+
+function identifyType(header) {
+  const h = header.split(',')[0].trim().toLowerCase().replace(/ё/g, 'е');
+  if (h === 'охота на мышей')                 return 'hunt';
+  if (h === 'уборка в теплой канавке')       return 'cleanup';
+  if (h === 'пополнение кучи самолечения')   return 'refill';
+  if (h === 'лечение игроков')               return 'healCat';
+  if (h === 'самостоятельный сбор')          return 'soloGather';
+  if (h === 'сбор деятельности')             return 'gather';
+  return null;
+}
+
+/* ---------- Парсеры строк ---------- */
+
+function parsePersonFull(str) {
+  str = str.trim().replace(/\.+\s*$/, ''); 
+  const m = str.match(/^(.+?)\s*\[(\d+)\](?:\s*\((\d+)\))?$/);
+  if (!m) return { error: `Не удалось разобрать: "${str}"` };
+  return { person: {
+    name:  m[1].trim(),
+    id:    m[2],
+    count:  m[3] !== undefined ? parseInt(m[3], 10) : null,
+  }};
+}
+
+function parseNameList(str) {
+  str = str.trim().replace(/\.+\s*$/, '');
+  const re = /(?:^|[,.;]+\s*)([^\[]+?)\s*\[(\d+)\](?:\s*\((\d+)\))?/g;
+  const items = [];
+  let m, lastEnd = 0;
+
+  while ((m = re.exec(str)) !== null) {
+    const gap = str.substring(lastEnd, m.index);
+    if (gap.trim() !== '') {
+      return { error: `Непонятный текст в списке имён: "${gap.trim()}"` };
+    }
+    items.push({
+      name:  m[1].trim(),
+      id:    m[2],
+      count:  m[3] !== undefined ? parseInt(m[3], 10) : null,
+    });
+    lastEnd = m.index + m[0].length;
+  }
+
+  const tail = str.substring(lastEnd).trim();
+  if (tail !== '') return { error: `Непонятный текст в конце списка имён: "${tail}"` };
+  if (items.length === 0) return { error: 'Список имён пуст' };
+  return { items };
+}
+
+function checkDuplicates(people) {
+  const nameToId = new Map();
+  const idToName = new Map();
+  for (const p of people) {
+    if (nameToId.has(p.name) && nameToId.get(p.name) !== p.id) {
+      return `у имени "${p.name}" два разных ID — [${nameToId.get(p.name)}] и [${p.id}]`;
+    }
+    if (idToName.has(p.id) && idToName.get(p.id) !== p.name) {
+      return `у ID [${p.id}] два разных имени — "${idToName.get(p.id)}" и "${p.name}"`;
+    }
+    nameToId.set(p.name, p.id);
+    idToName.set(p.id, p.name);
+  }
+  return null;
+}
+
+/* ---------- Парсеры блоков ---------- */
+
+function parseHunt(lines) {
+  if (lines.length < 3)
+    return { error: 'Неполный отчёт (нужны: заголовок, «Собирающий:», «Участники:»)' };
+
+  const cm = lines[1].match(/^[CС]обирающий:\s*(.+)$/i);
+  if (!cm) return { error: 'Не найдена строка «Собирающий:»' };
+  const cp = parsePersonFull(cm[1].trim());
+  if (cp.error) return { error: cp.error };
+  const collector = cp.person;
+  if (!collector.id) return { error: `У имени "${collector.name}" отсутствует ID` };
+  if (collector.count === null) return { error: `У "${collector.name}" не указаны баллы в скобках` };
+
+  const pm = lines[2].match(/^[УY]частники:\s*(.+)$/i);
+  if (!pm) return { error: 'Не найдена строка «Участники:»' };
+  const pp = parseNameList(pm[1]);
+  if (pp.error) return { error: pp.error };
+  const participants = pp.items;
+
+  for (const p of participants) {
+    if (!p.id) return { error: `У имени "${p.name}" отсутствует ID` };
+    if (p.count === null) return { error: `У "${p.name}" не указано количество мышей в скобках` };
+  }
+
+  if (lines.length > 3) return { error: `Лишняя строка: "${lines[3]}"` };
+
+  const isSolo = participants.length === 1 && participants[0].id === collector.id;
+
+  let expectedPoints;
+  if (isSolo) {
+    const mice = participants[0].count;
+    expectedPoints = 10 + mice;
+    if (collector.count !== expectedPoints) {
+      return { error: `У "${collector.name}" указано (${collector.count}) баллов, но для одиночной охоты должно быть (${expectedPoints}) (10 + ${mice} мышей)` };
+    }
+  } else {
+    expectedPoints = 10;
+    if (collector.count !== 10) {
+      return { error: `У "${collector.name}" указано (${collector.count}) баллов, но для групповой охоты должно быть (10)` };
+    }
+  }
+
+  const allPeople = [
+    { name: collector.name, id: collector.id },
+    ...participants.map(p => ({ name: p.name, id: p.id })),
+  ];
+  const dupError = checkDuplicates(allPeople);
+  if (dupError) return { error: dupError };
+
+  const contributions = [];
+  contributions.push({ id: collector.id, name: collector.name, points: collector.count, mice: 0, patrols: 0 });
+  for (const p of participants) {
+    contributions.push({ id: p.id, name: p.name, points: 0, mice: p.count, patrols: 0 });
+  }
+  return { allPeople, contributions };
+}
+
+function parseCleanup(lines) {
+  if (lines.length < 3)
+    return { error: 'Неполный отчёт (нужны: заголовок, «Убраны:», «Помощник Цао:»)' };
+
+  const um = lines[1].match(/^[УY]браны:\s*(.+)$/i);
+  if (!um) return { error: 'Не найдена строка «Убраны:»' };
+  const sub = um[1].trim().toLowerCase();
+  
+  // ИСПРАВЛЕНА ЛОГИКА ЗДЕСЬ
+  let expectedN;
+  if (sub === 'мыши' || sub === 'травы') expectedN = 10;
+  else if (sub === 'ветки' || sub === 'мох')  expectedN = 5;
+  else return { error: `Неизвестный тип уборки: "${um[1].trim()}". Ожидается: ветки, травы, мох, мыши` };
+
+  const hm = lines[2].match(/^[ПP]омощник Цао:\s*(.+)$/i);
+  if (!hm) return { error: 'Не найдена строка «Помощник Цао:»' };
+  const hp = parsePersonFull(hm[1].trim());
+  if (hp.error) return { error: hp.error };
+  const helper = hp.person;
+  if (!helper.id) return { error: `У имени "${helper.name}" отсутствует ID` };
+  if (helper.count === null) return { error: `У "${helper.name}" не указаны баллы в скобках` };
+
+  if (helper.count !== expectedN) {
+    return { error: `У "${helper.name}" указано (${helper.count}) баллов, но для «${um[1].trim()}» должно быть (${expectedN})` };
+  }
+  if (lines.length > 3) return { error: `Лишняя строка: "${lines[3]}"` };
+
+  return {
+    allPeople:     [{ name: helper.name, id: helper.id }],
+    contributions: [{ id: helper.id, name: helper.name, points: helper.count, mice: 0, patrols: 0 }],
+  };
+}
+
+function parseRefill(lines) {
+  if (lines.length < 3)
+    return { error: 'Неполный отчёт (нужны: заголовок, «Локация:», «Помощник Цао:»)' };
+  
+  const lm = lines[1].match(/^[ЛL]окация:\s*(.+)$/i);
+  if (!lm) return { error: 'Не найдена строка «Локация:»' };
+
+  const hm = lines[2].match(/^[ПP]омощник Цао:\s*(.+)$/i);
+  if (!hm) return { error: 'Не найдена строка «Помощник Цао:»' };
+  const hp = parsePersonFull(hm[1].trim());
+  if (hp.error) return { error: hp.error };
+  const helper = hp.person;
+  if (!helper.id) return { error: `У имени "${helper.name}" отсутствует ID` };
+  if (helper.count !== 5)
+    return { error: `У "${helper.name}" указано (${helper.count ?? 'нет'}), но должно быть (5)` };
+  if (lines.length > 3) return { error: `Лишняя строка: "${lines[3]}"` };
+
+  return {
+    allPeople:     [{ name: helper.name, id: helper.id }],
+    contributions: [{ id: helper.id, name: helper.name, points: 5, mice: 0, patrols: 0 }],
+  };
+}
+
+function parseHealCat(lines) {
+  if (lines.length < 3)
+    return { error: 'Неполный отчёт (нужны: заголовок, «Помощник Цао:», «Оказано лечение:»)' };
+  const hm = lines[1].match(/^[ПP]омощник Цао:\s*(.+)$/i);
+  if (!hm) return { error: 'Не найдена строка «Помощник Цао:»' };
+  const hp = parsePersonFull(hm[1].trim());
+  if (hp.error) return { error: hp.error };
+  const helper = hp.person;
+  if (!helper.id) return { error: `У имени "${helper.name}" отсутствует ID` };
+  if (helper.count === null) return { error: `У "${helper.name}" не указаны баллы в скобках` };
+
+  const tm = lines[2].match(/^[ОO]казано лечение:\s*(.+)$/i);
+  if (!tm) return { error: 'Не найдена строка «Оказано лечение:»' };
+  const tp = parsePersonFull(tm[1].trim());
+  if (tp.error) return { error: tp.error };
+  const treated = tp.person;
+  if (!treated.id) return { error: `У имени "${treated.name}" отсутствует ID` };
+  if (treated.count === null) return { error: `У "${treated.name}" не указано количество котов в скобках` };
+
+  const expectedPoints = 5 * treated.count;
+  if (helper.count !== expectedPoints) {
+    return { error: `У "${helper.name}" указано (${helper.count}), но должно быть (${expectedPoints}) (5 × ${treated.count})` };
+  }
+  
+  if (lines.length > 3) return { error: `Лишняя строка: "${lines[3]}"` };
+
+  return {
+    allPeople:     [{ name: helper.name, id: helper.id }],
+    contributions: [{ id: helper.id, name: helper.name, points: helper.count, mice: 0, patrols: 0 }],
+  };
+}
+
+function parseSoloGather(lines) {
+  if (lines.length < 3)
+    return { error: 'Неполный отчёт (нужны: заголовок, «Вид сбора:», «Участники:»)' };
+  
+  const vm = lines[1].match(/^[ВB]ид сбора:\s*(.+)$/i);
+  if (!vm) return { error: 'Не найдена строка «Вид сбора:»' };
+
+  const pm = lines[2].match(/^[УY]частники:\s*(.+)$/i);
+  if (!pm) return { error: 'Не найдена строка «Участники:»' };
+  const pp = parseNameList(pm[1]);
+  if (pp.error) return { error: pp.error };
+
+  for (const p of pp.items) {
+    if (!p.id) return { error: `У имени "${p.name}" отсутствует ID` };
+    if (p.count !== null) return { error: `У "${p.name}" не должно быть (N)` };
+  }
+  if (lines.length > 3) return { error: `Лишняя строка: "${lines[3]}"` };
+
+  const allPeople = pp.items.map(p => ({ name: p.name, id: p.id }));
+  const dupError = checkDuplicates(allPeople);
+  if (dupError) return { error: dupError };
+
+  const contributions = [];
+  const seen = new Set();
+  for (const p of pp.items) {
+    if (seen.has(p.id)) continue;
+    contributions.push({ id: p.id, name: p.name, points: 0, mice: 0, patrols: 1 });
+    seen.add(p.id);
+  }
+  return { allPeople, contributions };
+}
+
+function parseGather(lines) {
+  if (lines.length < 4)
+    return { error: 'Неполный отчёт (нужны: заголовок, «Собирающий:», «Вид сбора:», «Участники:»)' };
+
+  const cm = lines[1].match(/^[CС]обирающий:\s*(.+)$/i);
+  if (!cm) return { error: 'Не найдена строка «Собирающий:»' };
+  const cp = parsePersonFull(cm[1].trim());
+  if (cp.error) return { error: cp.error };
+  const collector = cp.person;
+  if (!collector.id) return { error: `У имени "${collector.name}" отсутствует ID` };
+  if (collector.count !== 10)
+    return { error: `У "${collector.name}" должно быть (10), указано (${collector.count ?? 'нет'})` };
+
+  const vm = lines[2].match(/^[ВB]ид сбора:\s*(.+)$/i);
+  if (!vm) return { error: 'Не найдена строка «Вид сбора:»' };
+
+  const pm = lines[3].match(/^[УY]частники:\s*(.+)$/i);
+  if (!pm) return { error: 'Не найдена строка «Участники:»' };
+  const pp = parseNameList(pm[1]);
+  if (pp.error) return { error: pp.error };
+
+  for (const p of pp.items) {
+    if (!p.id) return { error: `У имени "${p.name}" отсутствует ID` };
+    if (p.count !== null) return { error: `У участника "${p.name}" не должно быть (N)` };
+  }
+
+  if (lines.length > 4) return { error: `Лишняя строка: "${lines[4]}"` };
+
+  const allPeople = [
+    { name: collector.name, id: collector.id },
+    ...pp.items.map(p => ({ name: p.name, id: p.id })),
+  ];
+  const dupError = checkDuplicates(allPeople);
+  if (dupError) return { error: dupError };
+
+  const contributions = [];
+  const seen = new Set();
+  contributions.push({ id: collector.id, name: collector.name, points: 10, mice: 0, patrols: 1 });
+  seen.add(collector.id);
+  for (const p of pp.items) {
+    if (seen.has(p.id)) continue;
+    contributions.push({ id: p.id, name: p.name, points: 0, mice: 0, patrols: 1 });
+    seen.add(p.id);
+  }
+  return { allPeople, contributions };
+}
+
+function parseBlock(block) {
+  const lines = block.split('\n').map(l => l.trim()).filter(l => l !== '');
+  if (lines.length === 0) return { error: 'Пустой блок' };
+  switch (identifyType(lines[0])) {
+    case 'hunt':       return parseHunt(lines);
+    case 'cleanup':    return parseCleanup(lines);
+    case 'refill':     return parseRefill(lines);
+    case 'healCat':    return parseHealCat(lines);
+    case 'soloGather': return parseSoloGather(lines);
+    case 'gather':     return parseGather(lines);
+    default:           return { error: `Неизвестный тип отчёта: "${lines[0]}"` };
+  }
+}
+
+/* ---------- Основной расчёт ---------- */
+
+function calculate() {
+  const raw = document.getElementById('input').value;
+  if (!raw.trim()) {
+    document.getElementById('errors').innerHTML =
+      '<div class="errors"><h2>⚠ Внимание</h2><ul><li>Вставьте отчёты в поле ввода.</li></ul></div>';
+    document.getElementById('results').innerHTML = '';
+    document.getElementById('exportBtn').disabled = true;
+    currentRows = [];
+    return;
+  }
+
+  const cleaned = stripNoiseLines(normalizeInput(raw));
+  const blocks = splitBlocks(cleaned);
+  const errors = [];
+  const nameToId = new Map();
+  const idToName = new Map();
+  const aggregates = new Map();
+
+  blocks.forEach((block, idx) => {
+    const blockType = getBlockType(block);
+    const result = parseBlock(block);
+
+    if (result.error) {
+      errors.push({ num: idx + 1, type: blockType, message: result.error });
+      return;
+    }
+
+    let crossError = null;
+    for (const p of result.allPeople) {
+      if (nameToId.has(p.name) && nameToId.get(p.name) !== p.id) {
+        crossError = `у имени "${p.name}" два разных ID — [${nameToId.get(p.name)}] и [${p.id}]`;
+        break;
+      }
+      if (idToName.has(p.id) && idToName.get(p.id) !== p.name) {
+        crossError = `у ID [${p.id}] два разных имени — "${idToName.get(p.id)}" и "${p.name}"`;
+        break;
+      }
+    }
+    if (crossError) {
+      errors.push({ num: idx + 1, type: blockType, message: crossError });
+      return;
+    }
+
+    for (const p of result.allPeople) {
+      if (!nameToId.has(p.name)) nameToId.set(p.name, p.id);
+      if (!idToName.has(p.id))   idToName.set(p.id, p.name);
+    }
+    for (const c of result.contributions) {
+      if (!aggregates.has(c.id)) {
+        aggregates.set(c.id, { name: c.name, id: c.id, patrols: 0, mice: 0, points: 0 });
+      }
+      const a = aggregates.get(c.id);
+      a.patrols += c.patrols;
+      a.mice    += c.mice;
+      a.points  += c.points;
+    }
+  });
+
+  const rows = Array.from(aggregates.values())
+    .sort((a, b) => b.points - a.points);
+  currentRows = rows;
+
+  renderErrors(errors);
+  renderResults(rows);
+}
+
+/* ---------- Рендер ---------- */
+
+function renderErrors(errors) {
+  const el = document.getElementById('errors');
+  if (errors.length === 0) { el.innerHTML = ''; return; }
+  el.innerHTML =
+    `<div class="errors"><h2>⚠ Ошибки (${errors.length})</h2><ul>` +
+    errors.map(e =>
+      `<li>Отчет №${e.num} «${escapeHtml(e.type)}»: ${escapeHtml(e.message)}. Отчет пропущен.</li>`
+    ).join('') +
+    '</ul></div>';
+}
+
+function renderResults(rows) {
+  const el = document.getElementById('results');
+  const btn = document.getElementById('exportBtn');
+  if (rows.length === 0) { el.innerHTML = ''; btn.disabled = true; return; }
+
+  el.innerHTML =
+    '<div class="panel results"><h2>Результаты</h2>' +
+    '<table><thead><tr>' +
+    '<th>Имя</th><th>ID</th>' +
+    '<th class="num">Количество ресурсных патрулей</th>' +
+    '<th class="num">Количество пойманных мышей</th>' +
+    '<th class="num">Баллы</th>' +
+    '</tr></thead><tbody>' +
+    rows.map(r =>
+      `<tr>
+        <td>${escapeHtml(r.name)}</td>
+        <td>${escapeHtml(r.id)}</td>
+        <td class="num">${r.patrols}</td>
+        <td class="num">${r.mice}</td>
+        <td class="num">${r.points}</td>
+      </tr>`
+    ).join('') +
+    '</tbody></table></div>';
+  btn.disabled = false;
+}
+
+/* ---------- Экспорт ---------- */
+
+function exportExcel() {
+  if (!currentRows.length) return;
+
+  const data = currentRows.map(r => ({
+    'Имя': r.name,
+    'ID': r.id,
+    'Количество ресурсных патрулей': r.patrols,
+    'Количество пойманных мышей': r.mice,
+    'Баллы': r.points,
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  ws['!cols'] = [
+    { wch: 30 }, { wch: 12 }, { wch: 28 }, { wch: 28 }, { wch: 10 },
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Результаты');
+
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const ts = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}`;
+  XLSX.writeFile(wb, `результаты_${ts}.xlsx`);
+}
+
+/* ---------- Кнопки ---------- */
+
+function clearAll() {
+  document.getElementById('input').value = '';
+  document.getElementById('errors').innerHTML = '';
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('exportBtn').disabled = true;
+  currentRows = [];
+}
+
+function loadSample() {
+  document.getElementById('input').value = `#1 18 ноября в 12:05 @ Сахарная Вата
+Охота на мышей, дата — 18.11
+Собирающий: Шэн-Ванши [1706266] (10)
+Участники: Свистопляска [1712250] (7), Горицвет [1705753] (6), Буйвол [1583044] (7)
+Ответить | Цитировать
+
+#2 18 ноября в 13:45 @ Последний День Помпеи
+Уборка в Тёплой канавке, дата — 18.11
+Убраны: травы
+Помощник Цао: Последний День Помпеи [1674175] (10)
+Ответить | Цитировать
+
+#3 18 ноября в 16:11 @ Сахарная Вата
+Сбор деятельности, дата — 18.11
+Собирающий: Сахарная Вата [1716401] (10)
+Вид сбора: веточник
+Участники: Сахарная Вата [1716401], Свистопляска [1712250], Мораль [1695623]
+Ответить | Цитировать
+
+#4 18 ноября в 17:12 @ Сахарная Вата
+Самостоятельный сбор, дата — 18.11
+Вид сбора: мховник
+Участники: Горицвет [1705753], Завядший Бархатец [1711666]
+Ответить | Цитировать
+
+#5 18 ноября в 17:32 @ Завядший Бархатец
+Лечение игроков, дата — 18.11
+Помощник Цао: Завядший Бархатец [1711666] (10)
+Оказано лечение: Свистопляска [1712250] (2)
+Ответить | Цитировать
+
+#6 18 ноября в 20:07 @ Шэн-Ванши
+Пополнение кучи самолечения, дата — 18.11
+Локация: Заоблачный предел
+Помощник Цао: Шэн-Ванши [1706266] (5)
+Ответить | Цитировать`;
+}
+</script>
+</body>
+</html>
